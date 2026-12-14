@@ -1,0 +1,119 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+@import "@fontsource-variable/ibm-plex-sans";
+
+@custom-variant dark (&:is(.dark *));
+
+:root {
+  --background: #0f172a;
+  --foreground: #f8fafc;
+  --card: #1e293b;
+  --card-foreground: #f8fafc;
+  --popover: #1e293b;
+  --popover-foreground: #f8fafc;
+  --primary: #5b5bd6;
+  --primary-foreground: #ffffff;
+  --secondary: #2d3748;
+  --secondary-foreground: #f8fafc;
+  --muted: #334155;
+  --muted-foreground: #94a3b8;
+  --accent: rgba(91, 91, 214, 0.12);
+  --accent-foreground: #5b5bd6;
+  --destructive: #b91c1c;
+  --border: #334155;
+  --input: #334155;
+  --ring: #5b5bd6;
+  --chart-1: #00B4D8;
+  --chart-2: #E5C52B;
+  --chart-3: #39FF14;
+  --chart-4: #5b5bd6;
+  --chart-5: #64748b;
+  --graph-line: #22d3ee;
+  --radius: 10px;
+
+  --surface-subtle: #1e293b;
+  --surface-hover: #2d3748;
+  --surface-translucent: rgb(30 41 59 / 0.94);
+  --border-strong: #475569;
+  --text-secondary: #cbd5e1;
+  --text-muted: #94a3b8;
+  --accent-soft: rgba(91, 91, 214, 0.12);
+  --accent-hover: #4b4bc4;
+  --accent-border: rgba(91, 91, 214, 0.35);
+  --focus-halo: rgb(91 91 214 / 0.28);
+  --curve-1: #00B4D8;
+  --curve-2: #E5C52B;
+  --curve-3: #39FF14;
+  --error: #b91c1c;
+  --error-soft: rgba(185, 28, 28, 0.12);
+  --chart-grid: #1e293b;
+  --chart-axis: #334155;
+  --chart-label: #64748b;
+  --chart-crosshair: rgb(248 250 252 / 0.28);
+  --tooltip-surface: #1e293b;
+  --tooltip-text: #f8fafc;
+  --tooltip-muted: #94a3b8;
+  color-scheme: dark;
+}
+
+@theme inline {
+  --font-sans: "IBM Plex Sans Variable", "IBM Plex Sans", ui-sans-serif, system-ui,
+    -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  --font-heading: var(--font-sans);
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-graph-line: var(--graph-line);
+
+  --color-surface-subtle: var(--surface-subtle);
+  --color-surface-hover: var(--surface-hover);
+  --color-border-strong: var(--border-strong);
+  --color-text-secondary: var(--text-secondary);
+  --color-text-muted: var(--text-muted);
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-border: var(--accent-border);
+  --color-error-soft: var(--error-soft);
+
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    @apply font-sans;
+  }
+  body {
+    @apply bg-background text-foreground;
+    -webkit-font-smoothing: antialiased;
+  }
+}
