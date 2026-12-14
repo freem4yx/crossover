@@ -94,4 +94,16 @@ describe('Math Parser', () => {
     const fn = compile('2×π')
     expect(fn(0)).toBeCloseTo(2 * Math.PI)
   })
+
+  test('compiles inverse trigonometric functions', () => {
+    expect(compile('asin(x)')(0.5)).toBeCloseTo(Math.PI / 6)
+    expect(compile('acos(x)')(0)).toBeCloseTo(Math.PI / 2)
+    expect(compile('atan(x)')(1)).toBeCloseTo(Math.PI / 4)
+  })
+
+  test('compiles log (base 10) and exp', () => {
+    expect(compile('log(x)')(100)).toBeCloseTo(2)
+    expect(compile('ln(x)')(Math.E)).toBeCloseTo(1)
+    expect(compile('exp(x)')(1)).toBeCloseTo(Math.E)
+  })
 })

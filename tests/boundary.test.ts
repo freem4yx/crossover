@@ -60,4 +60,20 @@ describe('Math Parser - Boundary Cases', () => {
     expect(fn(0)).toBeCloseTo(1)
     expect(fn(2)).toBeCloseTo(9)
   })
+
+  test('asin and acos are defined only on [-1, 1]', () => {
+    const asin = compile('asin(x)')
+    const acos = compile('acos(x)')
+    expect(isNaN(asin(2))).toBe(true)
+    expect(isNaN(acos(-2))).toBe(true)
+    expect(asin(1)).toBeCloseTo(Math.PI / 2)
+    expect(acos(-1)).toBeCloseTo(Math.PI)
+  })
+
+  test('log is base 10 and undefined for non-positive values', () => {
+    const fn = compile('log(x)')
+    expect(fn(1000)).toBeCloseTo(3)
+    expect(fn(0)).toBe(-Infinity)
+    expect(isNaN(fn(-1))).toBe(true)
+  })
 })

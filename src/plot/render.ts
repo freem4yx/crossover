@@ -16,6 +16,13 @@ export type Curve = {
   op?: '=' | '<=' | '>='
 }
 
+export type Tangent = {
+  x: number
+  y: number
+  slope: number
+  color: string
+}
+
 export type Scene = {
   vp: Viewport
   w: number
@@ -24,6 +31,8 @@ export type Scene = {
   hover: { px: number; py: number } | null
   /** Индексы строк, чьи области закрашиваются. Если null — все области. */
   selectedRowIndices?: number[] | null
+  /** Касательная к активной кривой в точке под курсором. */
+  tangent?: Tangent | null
 }
 
 const GRID_COLOR = getComputedStyle(document.documentElement)
@@ -395,8 +404,36 @@ function drawCrosshair(
   ctx.restore()
 }
 
+function drawTangent(
+  ctx: CanvasRenderingContext2D,
+  vp: Viewport,
+  w: number,
+  h: number,
+  tangent: Tangent,
+): void {
+  const range = bounds(vp, w, h)
+  const y1 = tangent.y + tangent.slope * (range.xMin - tangent.x)
+  const y2 = tangent.y + tangent.slope * (range.xMax - tangent.x)
+  const start = worldToScreen(vp, w, h, range.xMin, y1)
+  const end = worldToScreen(vp, w, h, range.xMax, y2)
+
+  ctx.save()
+  ctx.beginPath()
+  ctx.rect(0, 0, w, h)
+  ctx.clip()
+  ctx.globalAlpha = 0.85
+  ctx.strokeStyle = tangent.color
+  ctx.lineWidth = 1.5
+  ctx.setLineDash([6, 4])
+  ctx.beginPath()
+  ctx.moveTo(start.sx, start.sy)
+  ctx.lineTo(end.sx, end.sy)
+  ctx.stroke()
+  ctx.restore()
+}
+
 export function renderScene(ctx: CanvasRenderingContext2D, scene: Scene): void {
-  const { vp, w, h, curves, hover, selectedRowIndices } = scene
+  const { vp, w, h, curves, hover, selectedRowIndices, tangent } = scene
 
   ctx.fillStyle = BACKGROUND_COLOR
   ctx.fillRect(0, 0, w, h)
@@ -410,5 +447,6 @@ export function renderScene(ctx: CanvasRenderingContext2D, scene: Scene): void {
   drawLabels(ctx, vp, w, h, origin, range, step)
   drawAreaFill(ctx, vp, w, h, curves, selectedRowIndices ?? null)
   drawCurves(ctx, vp, w, h, curves)
+  if (tangent) drawTangent(ctx, vp, w, h, tangent)
   if (hover) drawCrosshair(ctx, vp, w, h, curves, hover)
 }

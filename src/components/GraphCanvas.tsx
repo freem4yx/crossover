@@ -2,9 +2,10 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import type { PointerEvent as ReactPointerEvent } from 'react'
 import { cn } from 'cn'
 import { Button } from '@/components/ui/button'
+import { derivativeAt } from '@/math/derivative'
 import { buildCsv } from '@/lib/export'
 import { renderScene } from '../plot/render'
-import type { Curve } from '../plot/render'
+import type { Curve, Tangent } from '../plot/render'
 import {
   createViewport,
   formatNumber,
@@ -51,6 +52,23 @@ export function GraphCanvas({
   const [vp, setVp] = useState<Viewport | null>(null)
   const [hover, setHover] = useState<{ px: number; py: number } | null>(null)
   const [dragging, setDragging] = useState(false)
+
+  const tangent = useMemo<Tangent | null>(() => {
+    if (!hover || !vp) return null
+    const activeCurve = curves.find((curve) => curve.active)
+    if (!activeCurve) return null
+    const worldX = screenToWorld(vp, size.w, size.h, hover.px, hover.py).x
+    const y = activeCurve.fn(worldX)
+    const slope = derivativeAt(activeCurve.fn, worldX)
+    if (
+      !Number.isFinite(y) ||
+      !Number.isFinite(slope) ||
+      Math.abs(slope) > 1e6
+    ) {
+      return null
+    }
+    return { x: worldX, y, slope, color: activeCurve.color }
+  }, [hover, vp, size.w, size.h, curves])
 
   useEffect(() => {
     const element = wrapRef.current
@@ -109,8 +127,9 @@ export function GraphCanvas({
       curves,
       hover,
       selectedRowIndices: selectedArea?.rowIndices ?? null,
+      tangent,
     })
-  }, [vp, size, curves, hover, selectedArea])
+  }, [vp, size, curves, hover, selectedArea, tangent])
 
   const tooltip = useMemo(() => {
     if (!hover || !vp) return null
@@ -352,6 +371,11 @@ export function GraphCanvas({
               <span className="ml-auto tabular-nums">{formatNumber(value.y)}</span>
             </div>
           ))}
+          {tangent && (
+            <div className="mt-1 border-t border-border/40 pt-1 text-xs text-[var(--tooltip-muted)]">
+              slope = {formatNumber(tangent.slope)}
+            </div>
+          )}
         </div>
       )}
     </div>
