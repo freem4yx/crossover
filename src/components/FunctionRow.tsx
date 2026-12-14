@@ -3,6 +3,7 @@ import { X } from 'lucide-react'
 import { cn } from 'cn'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { MAX_EXPR_LENGTH } from '@/lib/limits'
 
 type Props = {
   index: number
@@ -87,6 +88,7 @@ export function FunctionRow({
         spellCheck={false}
         autoComplete="off"
         autoCapitalize="off"
+        maxLength={MAX_EXPR_LENGTH}
         aria-label={`Function ${index + 1}`}
         className="h-9 min-w-0 rounded-md border-0 bg-transparent px-0.5 text-[16px] text-foreground shadow-none placeholder:text-[13px] focus-visible:border-0 focus-visible:ring-0"
       />

@@ -17,6 +17,7 @@ import { compile } from '@/math/parser'
 import type { Curve } from '@/plot/render'
 import type { Viewport } from '@/plot/viewport'
 import { Trash2 } from 'lucide-react'
+import { MAX_EXPR_LENGTH, MAX_ROWS } from '@/lib/limits'
 
 
 const COLORS = ['#00B4D8', '#E5C52B', '#39FF14']
@@ -115,7 +116,7 @@ function loadAccountState(accountId: string): Partial<SavedState> | null {
   try {
     const raw = localStorage.getItem(stateKey(accountId))
     if (!raw) return null
-    return JSON.parse(raw) as Partial<SavedState>
+    return normalizeSavedState(JSON.parse(raw))
   } catch {
     return null
   }
@@ -214,19 +215,91 @@ type LegacyState = SavedState & {
   user: { email: string; name: string }
 }
 
+/** Проверяет сохранённую строку функции: повреждённый localStorage не должен ломать приложение. */
+function sanitizeRow(value: unknown, index: number): Row | null {
+  if (typeof value !== 'object' || value === null) return null
+  const raw = value as Record<string, unknown>
+  if (typeof raw.expr !== 'string') return null
+  const op = raw.op === '<=' || raw.op === '>=' ? raw.op : '='
+  return {
+    id:
+      typeof raw.id === 'string' && raw.id.length > 0
+        ? raw.id
+        : crypto.randomUUID(),
+    expr: raw.expr.slice(0, MAX_EXPR_LENGTH),
+    op,
+    color:
+      typeof raw.color === 'string' && raw.color.length > 0
+        ? raw.color
+        : getColor(index),
+  }
+}
+
+function isViewport(value: unknown): value is Viewport {
+  if (typeof value !== 'object' || value === null) return false
+  const raw = value as Record<string, unknown>
+  return (
+    typeof raw.cx === 'number' &&
+    Number.isFinite(raw.cx) &&
+    typeof raw.cy === 'number' &&
+    Number.isFinite(raw.cy) &&
+    typeof raw.scale === 'number' &&
+    Number.isFinite(raw.scale) &&
+    raw.scale > 0
+  )
+}
+
+/** Нормализует состояние аккаунта из localStorage, отбрасывая некорректные поля. */
+function normalizeSavedState(value: unknown): Partial<SavedState> | null {
+  if (typeof value !== 'object' || value === null) return null
+  const raw = value as Record<string, unknown>
+  const result: Partial<SavedState> = {}
+
+  if (Array.isArray(raw.rows)) {
+    const rows = raw.rows
+      .map((row, index) => sanitizeRow(row, index))
+      .filter((row): row is Row => row !== null)
+      .slice(0, MAX_ROWS)
+    if (rows.length > 0) result.rows = rows
+  }
+
+  if (typeof raw.active === 'number' && Number.isInteger(raw.active) && raw.active >= 0) {
+    result.active = raw.active
+  }
+
+  if (raw.emphasis === null) {
+    result.emphasis = null
+  } else if (
+    typeof raw.emphasis === 'number' &&
+    Number.isInteger(raw.emphasis) &&
+    raw.emphasis >= 0
+  ) {
+    result.emphasis = raw.emphasis
+  }
+
+  if (raw.selectedArea && typeof raw.selectedArea === 'object') {
+    const indices = (raw.selectedArea as Record<string, unknown>).rowIndices
+    if (Array.isArray(indices)) {
+      const rowIndices = indices.filter(
+        (index): index is number =>
+          typeof index === 'number' && Number.isInteger(index) && index >= 0,
+      )
+      if (rowIndices.length > 0) result.selectedArea = { rowIndices }
+    }
+  }
+
+  if (isViewport(raw.viewport)) result.viewport = raw.viewport
+  return result
+}
+
 /** Начальные строки для аккаунта: из его состояния в localStorage или одна пустая. */
 function initialRows(accountId: string | null): Row[] {
   if (!accountId) {
     return [{ id: crypto.randomUUID(), expr: '', op: '=', color: getColor(0) }]
   }
   const saved = loadAccountState(accountId)
-  const savedRows = Array.isArray(saved?.rows) && saved.rows.length > 0
-    ? saved.rows.map((row, i) => ({
-        ...row,
-        color: row.color ?? getColor(i),
-        op: row.op ?? '=',
-      }))
-    : null
+  const savedRows =
+    saved?.rows && saved.rows.length > 0 ? saved.rows : null
   return savedRows ?? [{ id: crypto.randomUUID(), expr: '', op: '=', color: getColor(0) }]
 }
 
@@ -309,6 +382,7 @@ function AccountState({
   }, [parsed, rows, emphasis])
 
   const addRow = () => {
+    if (rows.length >= MAX_ROWS) return
     const newRow: Row = {
       id: crypto.randomUUID(),
       expr: '',
@@ -353,7 +427,11 @@ function AccountState({
 
   const changeRowExpr = (index: number, value: string) => {
     setRows((prev) =>
-      prev.map((row, i) => (i === index ? { ...row, expr: value } : row)),
+      prev.map((row, i) =>
+        i === index
+          ? { ...row, expr: value.slice(0, MAX_EXPR_LENGTH) }
+          : row,
+      ),
     )
   }
 
@@ -446,6 +524,7 @@ function AccountState({
             variant="outline"
             size="sm"
             onClick={addRow}
+            disabled={rows.length >= MAX_ROWS}
             className="h-8 shrink-0 rounded-md px-3 text-[13px] self-start"
           >
             + Add function
@@ -636,7 +715,7 @@ export default function App() {
             <DialogDescription>
               Each account keeps its own formulas, active string, graph window
               and selection in this browser's localStorage. No server, no sync
-              between devices.
+              between devices. Demo only — not real authentication.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-1.5 mt-2">
@@ -697,12 +776,14 @@ export default function App() {
                 onChange={(event) => setCreatingName(event.target.value)}
                 placeholder="Name"
                 aria-label="Account name"
+                maxLength={80}
               />
               <Input
                 value={creatingEmail}
                 onChange={(event) => setCreatingEmail(event.target.value)}
                 placeholder="email@example.com"
                 aria-label="Account email"
+                maxLength={254}
               />
               <Button type="submit">Create account</Button>
             </form>
