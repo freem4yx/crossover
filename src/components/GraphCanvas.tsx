@@ -28,6 +28,8 @@ type Props = {
   selectedArea?: { rowIndices: number[] } | null
   /** Сообщает о выделении области на графике (индексы строк или null для сброса). */
   onAreaSelect?: (rowIndices: number[] | null) => void
+  /** Increment to reset the viewport to the default x ∈ [-10, 10]. */
+  resetSignal?: number
 }
 
 type Size = { w: number; h: number }
@@ -40,6 +42,7 @@ export function GraphCanvas({
   onViewportChange,
   selectedArea,
   onAreaSelect,
+  resetSignal,
 }: Props) {
   const wrapRef = useRef<HTMLDivElement | null>(null)
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
@@ -53,6 +56,7 @@ export function GraphCanvas({
   const [hover, setHover] = useState<{ px: number; py: number } | null>(null)
   const [dragging, setDragging] = useState(false)
   const [showTangent, setShowTangent] = useState(true)
+  const resetSignalRef = useRef(resetSignal ?? 0)
 
   const tangent = useMemo<Tangent | null>(() => {
     if (!showTangent || !hover || !vp) return null
@@ -70,6 +74,13 @@ export function GraphCanvas({
     }
     return { x: worldX, y, slope, color: activeCurve.color }
   }, [showTangent, hover, vp, size.w, size.h, curves])
+
+  useEffect(() => {
+    if (resetSignal === undefined || size.w <= 0) return
+    if (resetSignalRef.current === resetSignal) return
+    resetSignalRef.current = resetSignal
+    setVp(createViewport(size.w))
+  }, [resetSignal, size.w])
 
   useEffect(() => {
     const element = wrapRef.current

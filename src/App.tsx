@@ -669,10 +669,10 @@ function AccountState({
       </Card>
 
       <GraphCanvas
-        key={resetToken}
         curves={curves}
         hint={hint}
         initialViewport={viewport ?? undefined}
+        resetSignal={resetToken}
         onViewportChange={setViewport}
         selectedArea={selectedArea}
         onAreaSelect={handleAreaSelect}
