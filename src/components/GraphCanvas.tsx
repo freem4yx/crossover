@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { PointerEvent as ReactPointerEvent } from 'react'
 import { cn } from 'cn'
+import { Button } from '@/components/ui/button'
+import { buildCsv } from '@/lib/export'
 import { renderScene } from '../plot/render'
 import type { Curve } from '../plot/render'
 import {
@@ -242,6 +244,34 @@ export function GraphCanvas({
     if (event.pointerType === 'mouse' && !dragRef.current) setHover(null)
   }
 
+  const downloadBlob = (blob: Blob, filename: string) => {
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = filename
+    document.body.appendChild(link)
+    link.click()
+    link.remove()
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+  }
+
+  const downloadPng = () => {
+    const canvas = canvasRef.current
+    if (!canvas) return
+    canvas.toBlob((blob) => {
+      if (blob) downloadBlob(blob, 'crossover-graph.png')
+    }, 'image/png')
+  }
+
+  const downloadCsv = () => {
+    if (!vp) return
+    const csv = buildCsv(curves, vp, size.w, size.h)
+    downloadBlob(
+      new Blob([csv], { type: 'text/csv;charset=utf-8' }),
+      'crossover-values.csv',
+    )
+  }
+
   return (
     <div
       className="relative min-h-[300px] flex-1 overflow-hidden rounded-[14px] bg-card ring-1 ring-border/60"
@@ -259,6 +289,33 @@ export function GraphCanvas({
         onPointerCancel={finishDrag}
         onPointerLeave={handlePointerLeave}
       />
+
+      <div className="absolute top-2 right-2 z-10 flex gap-1">
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="h-7 rounded-md bg-[var(--surface-translucent)] px-2 text-[11px]"
+          onClick={downloadPng}
+          disabled={!vp}
+          aria-label="Download PNG"
+          title="Download PNG"
+        >
+          PNG
+        </Button>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="h-7 rounded-md bg-[var(--surface-translucent)] px-2 text-[11px]"
+          onClick={downloadCsv}
+          disabled={!vp || curves.length === 0}
+          aria-label="Download CSV"
+          title="Download CSV"
+        >
+          CSV
+        </Button>
+      </div>
 
       {hint && (
         <div className="pointer-events-none absolute inset-x-0 top-[12%] flex justify-center px-4 text-center">
