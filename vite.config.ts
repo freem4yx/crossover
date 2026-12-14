@@ -46,5 +46,22 @@ export default defineConfig({
   test: {
     include: ['tests/**/*.test.ts'],
     environment: 'node',
+    coverage: {
+      provider: 'v8',
+      reporter: ['text', 'lcov', 'html'],
+      // Pure logic modules have unit-test thresholds; UI/canvas is covered by Playwright.
+      include: [
+        'src/lib/**/*.ts',
+        'src/math/**/*.ts',
+        'src/plot/sampler.ts',
+        'src/plot/viewport.ts',
+      ],
+      thresholds: {
+        statements: 80,
+        branches: 75,
+        functions: 80,
+        lines: 80,
+      },
+    },
   },
 })
