@@ -291,17 +291,26 @@ function initialRows(accountId: string | null): Row[] {
   return savedRows ?? [{ id: crypto.randomUUID(), expr: '', op: '=', color: getColor(0) }]
 }
 
+function hasSavedGraph(accountId: string | null): boolean {
+  if (!accountId) return false
+  return Boolean(
+    loadAccountState(accountId)?.rows?.some((row) => row.expr.trim() !== ''),
+  )
+}
+
 /** Состояние и обработчики одного аккаунта. Пересоздаётся при смене аккаунта (через key в App). */
 function AccountState({
   accountId,
   resetToken,
   sharedState,
   onSharedDone,
+  onSaveShared,
 }: {
   accountId: string | null
   resetToken: number
   sharedState: SharedState | null
   onSharedDone: () => void
+  onSaveShared: (state: SavedState) => void
 }) {
   const [rows, setRows] = useState<Row[]>(() => {
     if (sharedState) {
@@ -518,18 +527,15 @@ function AccountState({
     )
   }
 
-  const saveSharedToAccount = () => {
-    if (!accountId) return
-    const state: SavedState = {
+  const saveSharedAsNewAccount = () => {
+    onSaveShared({
       rows,
       active,
       emphasis,
       selectedArea,
       viewport,
-    }
-    saveAccountState(accountId, state)
+    })
     clearShareHash()
-    onSharedDone()
   }
 
   const discardShared = () => {
@@ -553,7 +559,7 @@ function AccountState({
           className="flex flex-wrap items-center gap-2 rounded-[10px] border border-accent-border bg-accent-soft px-3 py-2 text-[13px]"
         >
           <span className="text-foreground">
-            Shared graph — not saved to this account.
+            Shared graph — your own formulas are unchanged.
           </span>
           {accountId ? (
             <Button
@@ -561,9 +567,9 @@ function AccountState({
               variant="outline"
               size="sm"
               className="ml-auto h-8 rounded-md px-3 text-[13px]"
-              onClick={saveSharedToAccount}
+              onClick={saveSharedAsNewAccount}
             >
-              Save to this account
+              Save as new account
             </Button>
           ) : (
             <span className="ml-auto text-muted-foreground">Sign in to save</span>
@@ -575,7 +581,7 @@ function AccountState({
             className="h-8 rounded-md px-3 text-[13px]"
             onClick={discardShared}
           >
-            Discard
+            {accountId ? 'Back to my account' : 'Close shared graph'}
           </Button>
         </div>
       )}
@@ -704,6 +710,9 @@ export default function App() {
     () => accounts.find((item) => item.id === effectiveAccountId),
     [accounts, effectiveAccountId],
   )
+  const [sharedPrompt, setSharedPrompt] = useState<boolean>(() =>
+    Boolean(sharedState) && hasSavedGraph(effectiveAccountId),
+  )
 
   useEffect(() => {
     saveAccounts(accounts)
@@ -762,6 +771,46 @@ export default function App() {
     setShowManager(false)
   }
 
+  const clearShareHash = () => {
+    window.history.replaceState(
+      null,
+      '',
+      `${window.location.pathname}${window.location.search}`,
+    )
+  }
+
+  const handleKeepMyGraph = () => {
+    clearShareHash()
+    setSharedState(null)
+    setSharedPrompt(false)
+  }
+
+  const handleOpenSharedGraph = () => {
+    setSharedPrompt(false)
+  }
+
+  const handleSaveShared = (state: SavedState) => {
+    let name = 'Shared graph'
+    let suffix = 2
+    while (accounts.some((item) => item.name === name)) {
+      name = `Shared graph ${suffix}`
+      suffix += 1
+    }
+    const next: Account = {
+      id: crypto.randomUUID(),
+      name,
+      email: `shared-${crypto.randomUUID().slice(0, 8)}@demo.local`,
+      createdAt: Date.now(),
+    }
+    saveAccountState(next.id, state)
+    setAccounts((prev) => [...prev, next])
+    setActiveAccountId(next.id)
+    setSharedState(null)
+    setSharedPrompt(false)
+  }
+
+  const effectiveSharedState = sharedPrompt ? null : sharedState
+
   return (
     <div className="mx-auto flex h-dvh min-h-[640px] w-full max-w-[1040px] flex-col gap-3 px-5 pt-5 pb-6 max-sm:h-auto max-sm:min-h-dvh max-sm:gap-2.5 max-sm:px-3 max-sm:pt-3.5 max-sm:pb-5">
       <header className="flex items-start justify-between gap-4 max-sm:flex-col max-sm:items-stretch">
@@ -817,12 +866,42 @@ export default function App() {
       </header>
 
       <AccountState
-        key={`${String(effectiveAccountId)}-${sharedState ? 'shared' : 'local'}`}
+        key={`${String(effectiveAccountId)}-${effectiveSharedState ? 'shared' : 'local'}`}
         accountId={effectiveAccountId}
         resetToken={resetToken}
-        sharedState={sharedState}
-        onSharedDone={() => setSharedState(null)}
+        sharedState={effectiveSharedState}
+        onSharedDone={() => {
+          setSharedState(null)
+          setSharedPrompt(false)
+        }}
+        onSaveShared={handleSaveShared}
       />
+
+      <Dialog
+        open={sharedPrompt}
+        onOpenChange={(open) => {
+          if (!open) handleKeepMyGraph()
+        }}
+      >
+        <DialogContent className="sm:max-w-[420px]">
+          <DialogHeader>
+            <DialogTitle>Open shared graph?</DialogTitle>
+            <DialogDescription>
+              This account already has formulas. Opening the shared graph keeps
+              your current graph saved and shows the shared graph separately.
+              You can return to your account at any time.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={handleKeepMyGraph}>
+              Keep my graph
+            </Button>
+            <Button type="button" onClick={handleOpenSharedGraph}>
+              Open shared graph
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={showManager} onOpenChange={setShowManager}>
         <DialogContent className="sm:max-w-[380px]">
