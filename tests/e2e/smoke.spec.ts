@@ -10,7 +10,7 @@ test.describe('CrossOver smoke', () => {
     })
     page.on('pageerror', (error) => errors.push(error.message))
 
-    await page.goto('/')
+    await page.goto('./')
     const input = page.getByRole('textbox', { name: 'Function 1', exact: true })
     await expect(input).toBeVisible()
 
@@ -74,7 +74,7 @@ test.describe('CrossOver smoke', () => {
   })
 
   test('accounts do not see each other records', async ({ page }) => {
-    await page.goto('/')
+    await page.goto('./')
     await page
       .getByRole('textbox', { name: 'Function 1', exact: true })
       .fill('sin(x)')

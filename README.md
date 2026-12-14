@@ -33,6 +33,7 @@ npm run lint     # oxlint
 npm test         # unit-тесты Vitest: парсер, пограничные случаи, семплирование
 npm run build
 npm run test:e2e # Playwright smoke-тест собранного приложения
+npm run test:live # те же smoke-проверки по опубликованному HTTPS-адресу
 ```
 
 Для `test:e2e` локально используется установленный Google Chrome. В CI перед
@@ -55,6 +56,8 @@ GitHub Actions workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml)
 2. Playwright smoke-тест production-сборки.
 3. Для push в `main` — отдельный deploy-job: сборка с `VITE_BASE=/crossover/`
    и публикация `dist/` на GitHub Pages через Pages artifacts.
+4. После деплоя job `verify-published` прогоняет те же Playwright smoke-тесты
+   уже по публичному HTTPS-адресу.
 
 Проверенная версия доступна по HTTPS: <https://freem4yx.github.io/crossover/>.
 В deploy-job Pages настроен на публикацию из GitHub Actions; сборка не коммитится
