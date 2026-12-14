@@ -60,8 +60,10 @@ GitHub Actions workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml)
    уже по публичному HTTPS-адресу.
 
 Проверенная версия доступна по HTTPS: <https://freem4yx.github.io/crossover/>.
-В deploy-job Pages настроен на публикацию из GitHub Actions; сборка не коммитится
-в `main` (в `.gitignore` — `dist`, `test-results`, `playwright-report`).
+В настройках репозитория Pages → Source выбран **GitHub Actions**; сборка не
+коммитится в `main` (в `.gitignore` — `dist`, `test-results`,
+`playwright-report`). Если переиспользовать workflow в другом репозитории,
+включите Pages с источником GitHub Actions.
 
 Секретов в приложении нет. Переменные окружения описаны в
 [`.env.example`](.env.example); единственная опциональная переменная —
