@@ -18,6 +18,8 @@ import type { Curve } from '@/plot/render'
 import type { Viewport } from '@/plot/viewport'
 import { Trash2 } from 'lucide-react'
 import { MAX_EXPR_LENGTH, MAX_ROWS } from '@/lib/limits'
+import { encodeShareState, isValidViewport, parseShareState } from '@/lib/share'
+import type { SharedState } from '@/lib/share'
 
 
 const COLORS = ['#00B4D8', '#E5C52B', '#39FF14']
@@ -235,20 +237,6 @@ function sanitizeRow(value: unknown, index: number): Row | null {
   }
 }
 
-function isViewport(value: unknown): value is Viewport {
-  if (typeof value !== 'object' || value === null) return false
-  const raw = value as Record<string, unknown>
-  return (
-    typeof raw.cx === 'number' &&
-    Number.isFinite(raw.cx) &&
-    typeof raw.cy === 'number' &&
-    Number.isFinite(raw.cy) &&
-    typeof raw.scale === 'number' &&
-    Number.isFinite(raw.scale) &&
-    raw.scale > 0
-  )
-}
-
 /** Нормализует состояние аккаунта из localStorage, отбрасывая некорректные поля. */
 function normalizeSavedState(value: unknown): Partial<SavedState> | null {
   if (typeof value !== 'object' || value === null) return null
@@ -288,7 +276,7 @@ function normalizeSavedState(value: unknown): Partial<SavedState> | null {
     }
   }
 
-  if (isViewport(raw.viewport)) result.viewport = raw.viewport
+  if (isValidViewport(raw.viewport)) result.viewport = raw.viewport
   return result
 }
 
@@ -307,22 +295,44 @@ function initialRows(accountId: string | null): Row[] {
 function AccountState({
   accountId,
   resetToken,
+  sharedState,
+  onSharedDone,
 }: {
   accountId: string | null
   resetToken: number
+  sharedState: SharedState | null
+  onSharedDone: () => void
 }) {
-  const [rows, setRows] = useState<Row[]>(() => initialRows(accountId))
+  const [rows, setRows] = useState<Row[]>(() => {
+    if (sharedState) {
+      return sharedState.rows.map((row, index) => ({
+        id: crypto.randomUUID(),
+        expr: row.expr,
+        op: row.op,
+        color: getColor(index),
+      }))
+    }
+    return initialRows(accountId)
+  })
   const [active, setActive] = useState<number>(() => {
+    if (sharedState) {
+      return Math.max(0, Math.min(sharedState.active, rows.length - 1))
+    }
     const saved = loadAccountState(accountId ?? '')
     const maxIndex = rows.length - 1
     if (typeof saved?.active !== 'number') return 0
     return Math.max(0, Math.min(saved.active, maxIndex))
   })
   const [emphasis, setEmphasis] = useState<number | null>(() => {
+    if (sharedState) {
+      if (sharedState.emphasis === null) return null
+      return Math.max(0, Math.min(sharedState.emphasis, rows.length - 1))
+    }
     const saved = loadAccountState(accountId ?? '')
     return saved?.emphasis !== undefined ? saved.emphasis : 0
   })
   const [selectedArea, setSelectedArea] = useState<{ rowIndices: number[] } | null>(() => {
+    if (sharedState) return null
     const saved = loadAccountState(accountId ?? '')
     if (!saved?.selectedArea) return null
     const valid = saved.selectedArea.rowIndices.filter(
@@ -331,14 +341,16 @@ function AccountState({
     return valid.length > 0 ? { rowIndices: valid } : null
   })
   const [viewport, setViewport] = useState<Viewport | null>(() => {
+    if (sharedState) return sharedState.viewport
     const saved = loadAccountState(accountId ?? '')
     return saved?.viewport ?? null
   })
+  const [shareStatus, setShareStatus] = useState<'idle' | 'copied' | 'error'>('idle')
   const inputs = useRef<Array<HTMLInputElement | null>>([])
 
   // Сохраняет состояние аккаунта в localStorage при каждом изменении.
   useEffect(() => {
-    if (!accountId) return
+    if (!accountId || sharedState) return
     const state: SavedState = {
       rows,
       active,
@@ -347,7 +359,13 @@ function AccountState({
       viewport,
     }
     saveAccountState(accountId, state)
-  }, [accountId, rows, active, emphasis, selectedArea, viewport])
+  }, [accountId, sharedState, rows, active, emphasis, selectedArea, viewport])
+
+  useEffect(() => {
+    if (shareStatus === 'idle') return
+    const timer = window.setTimeout(() => setShareStatus('idle'), 2500)
+    return () => window.clearTimeout(timer)
+  }, [shareStatus])
 
   const parsed = useMemo<Parsed[]>(() =>
     rows.map((row) => {
@@ -476,6 +494,49 @@ function AccountState({
     removeRow(index)
   }
 
+  const shareGraph = async () => {
+    const hash = encodeShareState({
+      rows: rows.map((row) => ({ expr: row.expr, op: row.op })),
+      active,
+      emphasis,
+      viewport,
+    })
+    const url = `${window.location.origin}${window.location.pathname}${hash}`
+    try {
+      await navigator.clipboard.writeText(url)
+      setShareStatus('copied')
+    } catch {
+      setShareStatus('error')
+    }
+  }
+
+  const clearShareHash = () => {
+    window.history.replaceState(
+      null,
+      '',
+      `${window.location.pathname}${window.location.search}`,
+    )
+  }
+
+  const saveSharedToAccount = () => {
+    if (!accountId) return
+    const state: SavedState = {
+      rows,
+      active,
+      emphasis,
+      selectedArea,
+      viewport,
+    }
+    saveAccountState(accountId, state)
+    clearShareHash()
+    onSharedDone()
+  }
+
+  const discardShared = () => {
+    clearShareHash()
+    onSharedDone()
+  }
+
   const emptyHint = rows.every((row) => row.expr.trim() === '')
   const hint =
     curves.length > 0
@@ -486,6 +547,38 @@ function AccountState({
 
   return (
     <>
+      {sharedState && (
+        <div
+          role="status"
+          className="flex flex-wrap items-center gap-2 rounded-[10px] border border-accent-border bg-accent-soft px-3 py-2 text-[13px]"
+        >
+          <span className="text-foreground">
+            Shared graph — not saved to this account.
+          </span>
+          {accountId ? (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="ml-auto h-8 rounded-md px-3 text-[13px]"
+              onClick={saveSharedToAccount}
+            >
+              Save to this account
+            </Button>
+          ) : (
+            <span className="ml-auto text-muted-foreground">Sign in to save</span>
+          )}
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="h-8 rounded-md px-3 text-[13px]"
+            onClick={discardShared}
+          >
+            Discard
+          </Button>
+        </div>
+      )}
       <Card className="gap-3 rounded-[14px] px-4 py-3.5 ring-border">
         <div className="flex flex-col gap-1.5">
           <div className="flex flex-col gap-1.5 max-h-[200px] overflow-y-auto pr-2">
@@ -548,6 +641,24 @@ function AccountState({
               {example.label}
             </Button>
           ))}
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="ml-auto h-7 rounded-full border-dashed px-3 text-xs font-normal text-muted-foreground hover:text-foreground"
+            onClick={shareGraph}
+          >
+            Share
+          </Button>
+          {shareStatus !== 'idle' && (
+            <span
+              role="status"
+              aria-live="polite"
+              className="text-xs text-muted-foreground"
+            >
+              {shareStatus === 'copied' ? 'Link copied' : 'Could not copy link'}
+            </span>
+          )}
         </div>
       </Card>
 
@@ -578,6 +689,9 @@ export default function App() {
   const [creatingName, setCreatingName] = useState('')
   const [creatingEmail, setCreatingEmail] = useState('')
   const [resetToken, setResetToken] = useState(0)
+  const [sharedState, setSharedState] = useState<SharedState | null>(() =>
+    parseShareState(window.location.hash),
+  )
 
   // Активный аккаунт, прошедший валидацию против сохранённого списка.
   const effectiveAccountId = useMemo(() => {
@@ -703,9 +817,11 @@ export default function App() {
       </header>
 
       <AccountState
-        key={String(effectiveAccountId)}
+        key={`${String(effectiveAccountId)}-${sharedState ? 'shared' : 'local'}`}
         accountId={effectiveAccountId}
         resetToken={resetToken}
+        sharedState={sharedState}
+        onSharedDone={() => setSharedState(null)}
       />
 
       <Dialog open={showManager} onOpenChange={setShowManager}>

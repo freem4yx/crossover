@@ -12,9 +12,9 @@ export type Bounds = {
   yMax: number
 }
 
-const MIN_SCALE = 1e-6
-const MAX_SCALE = 1e6
-const MAX_CENTER = 1e7
+export const MIN_SCALE = 1e-6
+export const MAX_SCALE = 1e6
+export const MAX_CENTER = 1e7
 
 const clamp = (value: number, min: number, max: number): number =>
   Math.min(max, Math.max(min, value))
