@@ -52,9 +52,10 @@ export function GraphCanvas({
   const [vp, setVp] = useState<Viewport | null>(null)
   const [hover, setHover] = useState<{ px: number; py: number } | null>(null)
   const [dragging, setDragging] = useState(false)
+  const [showTangent, setShowTangent] = useState(true)
 
   const tangent = useMemo<Tangent | null>(() => {
-    if (!hover || !vp) return null
+    if (!showTangent || !hover || !vp) return null
     const activeCurve = curves.find((curve) => curve.active)
     if (!activeCurve) return null
     const worldX = screenToWorld(vp, size.w, size.h, hover.px, hover.py).x
@@ -68,7 +69,7 @@ export function GraphCanvas({
       return null
     }
     return { x: worldX, y, slope, color: activeCurve.color }
-  }, [hover, vp, size.w, size.h, curves])
+  }, [showTangent, hover, vp, size.w, size.h, curves])
 
   useEffect(() => {
     const element = wrapRef.current
@@ -310,6 +311,18 @@ export function GraphCanvas({
       />
 
       <div className="absolute top-2 right-2 z-10 flex gap-1">
+        <Button
+          type="button"
+          variant={showTangent ? 'secondary' : 'outline'}
+          size="sm"
+          className="h-7 rounded-md px-2 text-[11px]"
+          onClick={() => setShowTangent((value) => !value)}
+          aria-pressed={showTangent}
+          aria-label="Tangent"
+          title="Toggle tangent line"
+        >
+          Tangent
+        </Button>
         <Button
           type="button"
           variant="outline"
