@@ -1,4 +1,5 @@
 /** Boundary and error case tests for CrossOver */
+import { describe, expect, test } from 'vitest'
 import { compile } from '@/math/parser'
 
 describe('Math Parser - Boundary Cases', () => {
@@ -14,7 +15,7 @@ describe('Math Parser - Boundary Cases', () => {
     const result = fn(-1)
     expect(isNaN(result)).toBe(true)
     const result0 = fn(0)
-    expect(isNaN(result0)).toBe(true)
+    expect(result0).toBe(-Infinity)
   })
 
   test('1/x breaks at x = 0', () => {
@@ -27,13 +28,12 @@ describe('Math Parser - Boundary Cases', () => {
 
   test('tan(x) has asymptotes near ±π/2', () => {
     const fn = compile('tan(x)')
-    // tan(π/2) should be very large or Infinity
+    // Math.tan(π/2) is a huge finite number in JavaScript, not Infinity
     const result = fn(Math.PI / 2)
-    expect(isFinite(result)).toBe(false) // or very large number
+    expect(Math.abs(result)).toBeGreaterThan(1e15)
   })
 
-  test('Unknown constant x gives error', () => {
-    // 'x' is the variable, should not throw - it's valid
+  test('x is a valid variable', () => {
     const fn = compile('x')
     expect(fn(5)).toBeCloseTo(5)
   })
@@ -42,23 +42,21 @@ describe('Math Parser - Boundary Cases', () => {
     expect(() => compile('')).toThrow('Empty formula')
   })
 
-  test('Unknown character throws TokenizeError', () => {
-    // This tests the tokenizer level
-    // We can't easily test tokenize directly without importing it,
-    // but we test parser errors
+  test('Unknown character throws an error', () => {
+    expect(() => compile('x@')).toThrow('Unknown character "@"')
   })
 
   test('Missing closing paren throws error', () => {
-    expect(() => compile('sin(x').toThrow('Missing ")"'))
+    expect(() => compile('sin(x')).toThrow('Missing ")"')
   })
 
-  test('Double operator throws error', () => {
-    expect(() => compile('++x')).toThrow()
+  test('Trailing operator throws error', () => {
+    expect(() => compile('sin(x) +')).toThrow('Formula ends unexpectedly')
   })
 
   test('x^2 + 2x + 1 evaluates correctly', () => {
     const fn = compile('x^2 + 2*x + 1')
-    expect(fn(-1)).toBeCloseTo(0)  // (x+1)^2 at x=-1 = 0
+    expect(fn(-1)).toBeCloseTo(0) // (x+1)^2 at x=-1 = 0
     expect(fn(0)).toBeCloseTo(1)
     expect(fn(2)).toBeCloseTo(9)
   })

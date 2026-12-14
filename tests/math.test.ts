@@ -1,4 +1,5 @@
 /** Math parser and function tests for CrossOver */
+import { describe, expect, test } from 'vitest'
 import { compile } from '@/math/parser'
 
 describe('Math Parser', () => {
@@ -82,5 +83,15 @@ describe('Math Parser', () => {
   test('compiles 2^-3 successfully', () => {
     const fn = compile('2^-3')
     expect(fn(0)).toBeCloseTo(1 / 8)
+  })
+
+  test('reads 2e as 2 * e (implicit multiplication)', () => {
+    const fn = compile('2e')
+    expect(fn(0)).toBeCloseTo(2 * Math.E)
+  })
+
+  test('accepts unicode π and × operators', () => {
+    const fn = compile('2×π')
+    expect(fn(0)).toBeCloseTo(2 * Math.PI)
   })
 })
